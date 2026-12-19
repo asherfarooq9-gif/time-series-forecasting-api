@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "time-series-forecasting-api"
+version = "0.1.0"
+description = "Naive and seasonal-naive time-series forecasting with rolling-origin evaluation."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.136,<1",
+    "pydantic>=2.12,<3",
+    "uvicorn>=0.41,<1",
+]
+
+[project.scripts]
+forecast-demo = "forecast_api.cli:main"
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9,<2",
+    "httpx2>=2,<3",
+    "pytest>=8,<10",
+    "ruff>=0.15,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/forecast_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP"]

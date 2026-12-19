@@ -1,0 +1,12 @@
+{
+  "frequency": "daily",
+  "method": "seasonal_naive",
+  "season_period": 2,
+  "horizon": 4,
+  "history": [
+    {"timestamp": "2026-01-01T00:00:00Z", "value": 8},
+    {"timestamp": "2026-01-02T00:00:00Z", "value": 20},
+    {"timestamp": "2026-01-03T00:00:00Z", "value": 9},
+    {"timestamp": "2026-01-04T00:00:00Z", "value": 21}
+  ]
+}
