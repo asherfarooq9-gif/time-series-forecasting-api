@@ -55,9 +55,10 @@ class Point(RequestModel):
     @field_validator("timestamp")
     @classmethod
     def normalize_timestamp(cls, value: datetime) -> datetime:
-        if not 1901 <= value.year <= 2199:
-            raise ValueError("timestamp year must be within 1901–2199")
-        return value.astimezone(UTC)
+        try:
+            return value.astimezone(UTC)
+        except OverflowError as exc:
+            raise ValueError("timestamp cannot be represented in UTC") from exc
 
 
 class SeriesRequest(RequestModel):
@@ -67,6 +68,8 @@ class SeriesRequest(RequestModel):
 
     @model_validator(mode="after")
     def check_spacing(self) -> Self:
+        if any(not 1901 <= point.timestamp.year <= 2199 for point in self.history):
+            raise ValueError("history timestamp year must be within 1901–2199 in UTC")
         interval = self.frequency.interval
         for left, right in zip(self.history, self.history[1:], strict=False):
             if right.timestamp - left.timestamp != interval:

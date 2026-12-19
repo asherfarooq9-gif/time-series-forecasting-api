@@ -84,3 +84,35 @@ def test_naive_forecast_rejects_unused_season_period() -> None:
     payload = forecast_payload()
     payload["method"] = "naive"
     assert client.post("/v1/forecast", json=payload).status_code == 422
+
+
+def test_forecast_can_cross_the_upper_history_year() -> None:
+    payload = forecast_payload()
+    for index, point in enumerate(payload["history"], start=28):
+        point["timestamp"] = f"2199-12-{index}T00:00:00Z"
+    response = client.post("/v1/forecast", json=payload)
+    assert response.status_code == 200
+    assert response.json()["points"][0]["timestamp"] == "2200-01-01T00:00:00Z"
+
+
+def test_utc_overflow_returns_validation_error() -> None:
+    payload = forecast_payload()
+    payload["history"][0]["timestamp"] = "9999-12-31T23:59:00-05:00"
+    assert client.post("/v1/forecast", json=payload).status_code == 422
+
+
+def test_request_metadata_excludes_payload(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO", logger="uvicorn.error.forecast")
+    response = client.post(
+        "/v1/forecast",
+        json={"history": "synthetic payload to exclude"},
+        headers={"x-request-id": "client-controlled"},
+    )
+    assert response.status_code == 422
+    request_id = response.headers["x-request-id"]
+    assert len(request_id) == 32
+    assert request_id != "client-controlled"
+    assert response.headers["cache-control"] == "no-store"
+    assert f"request_id={request_id}" in caplog.text
+    assert "route=/v1/forecast status=422" in caplog.text
+    assert "synthetic payload" not in caplog.text

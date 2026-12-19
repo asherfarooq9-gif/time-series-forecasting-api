@@ -29,7 +29,7 @@ curl -fsS http://127.0.0.1:8000/v1/backtest \
 | `POST /v1/forecast` | `history`, `frequency`, `horizon`, `method`, `season_period` for the seasonal method | Future timestamp/value pairs |
 | `POST /v1/backtest` | `history`, `frequency`, `horizon`, `season_period`, `folds`, optional `stride` | Both models' pooled, per-lead and per-fold scores plus dated actuals and predictions |
 
-History contains 2–4,096 finite observations with timezone-aware timestamps at a regular hourly, daily or weekly UTC interval. Forecast horizons are 1–90 steps. Seasonal periods are 2–365 steps. Invalid input returns HTTP 422. Backtesting defaults to three folds, with stride equal to the horizon. Supply a smaller stride to simulate more frequent forecast issuance. In that case pooled metrics count each origin/lead prediction individually, even when two forecasts predict the same timestamp.
+History contains 2–4,096 finite observations with timezone-aware timestamps at a regular hourly, daily or weekly UTC interval. History timestamps must fall within 1901–2199 after conversion to UTC. Forecast horizons are 1–90 steps. Seasonal periods are 2–365 steps. Invalid input returns HTTP 422. Backtesting defaults to three folds, with stride equal to the horizon. Supply a smaller stride to simulate more frequent forecast issuance. In that case pooled metrics count each origin/lead prediction individually, even when two forecasts predict the same timestamp.
 
 ## Forecasts and evaluation
 
@@ -39,7 +39,15 @@ History contains 2–4,096 finite observations with timezone-aware timestamps at
 - MAE uses the series' units. RMSE penalizes larger residuals more. WAPE is the sum of absolute errors divided by the sum of absolute actuals. A zero denominator or an unrepresentable ratio returns JSON `null`.
 - The bundled demo has a deterministic weekly cycle with a small upward drift. Its computed errors describe the fixture and are expected to favor the seasonal model. Compare on an independently held-out operational series before choosing a model.
 
-The service supports one numeric series per request. It assumes regular absolute-time intervals, so local dates spanning daylight-saving transitions may require upstream resampling. It provides point estimates. For a networked deployment, use authentication and enforce request-size and traffic limits at the edge.
+The service supports one numeric series per request. It assumes regular absolute-time intervals, so local dates spanning daylight-saving transitions may require upstream resampling. It provides point estimates.
+
+## Deployment behavior
+
+Forecast and backtest requests enforce a 512 KiB body limit and a 10-second body-read deadline before JSON decoding. An oversized request returns HTTP 413 and a body that arrives too slowly returns HTTP 408. Size enforcement counts actual bytes, including requests submitted in chunks.
+
+Forecast and backtest responses carry a server-generated `X-Request-ID` and `Cache-Control: no-store`. The Uvicorn application logger records the route, status, elapsed time and request ID without logging the input series. `GET /healthz` checks process liveness.
+
+For networked deployment, terminate TLS and require authentication at a trusted reverse proxy. Apply ingress rate and connection limits there since the per-request body limit does not cap total concurrent memory. Configure Uvicorn’s concurrency limit for the worker’s memory and latency budget.
 
 [Interview notes](docs/interview-notes.md)
 

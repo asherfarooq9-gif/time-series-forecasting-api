@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from forecast_api.forecasting import backtest, forecast
+from forecast_api.http import RequestLimits
 from forecast_api.schema import (
     BacktestRequest,
     BacktestResponse,
@@ -17,6 +18,7 @@ app = FastAPI(
     description="Forecast regular time series and compare benchmarks on rolling origins.",
     version="0.1.0",
 )
+app.add_middleware(RequestLimits)
 
 
 @app.exception_handler(RequestValidationError)
